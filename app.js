@@ -3,7 +3,7 @@
 /* =====================================================================
    Utilidades
    ===================================================================== */
-const APP_VERSION = 'v27';
+const APP_VERSION = 'v28';
 const ES_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const DUAL = !ES_IOS;      // Android y demás: dos elementos de audio, el segundo prepara el siguiente episodio (relevo sin silencio)   // en iPhone mandan Siri y los AirPods; en Android, los botones de la pantalla de bloqueo
 const RAPIDO = !!window.__PC_RAPIDO;                 // solo para las pruebas automáticas: acorta las esperas
@@ -1105,11 +1105,22 @@ function growJump(dir) {
   h('stop', () => { setWant(false); pauseByUs(); });
   // Siri convierte «siguiente pista» / «pista anterior» en un salto estándar de 15 s. Con una lista sonando, ese salto cambia de episodio
   // (si hay otro episodio en esa dirección); con cualquier otro tiempo («adelanta 4 minutos») salta ese tiempo.
+  // «Adelanta / retrocede una hora» (o más: Siri lo limita a 1 h) = siguiente / anterior episodio. Siri manda a veces
+  // «siguiente pista» igual que la doble pulsación de los AirPods, así que esta es la forma segura de cambiar de episodio por voz.
+  const HORA = 3600;
   h('seekforward', (d) => {
+    if (d.seekOffset >= HORA) {
+      if (qi + 1 < queue.length) { plog('«adelanta una hora» → siguiente episodio'); nextEp(); return; }
+      jump(Math.max(0, (A.duration || 0) - A.currentTime - 1)); return;
+    }
     if (ES_IOS && d.seekOffset === 15 && qi + 1 < queue.length) { plog('«siguiente pista» de Siri (salto estándar de 15 s) → siguiente episodio'); nextEp(); return; }
     jump(tiempo(d));
   });
   h('seekbackward', (d) => {
+    if (d.seekOffset >= HORA) {
+      if (qi > 0) { plog('«retrocede una hora» → episodio anterior'); prevEp(); return; }
+      jump(-A.currentTime); return;
+    }
     if (ES_IOS && d.seekOffset === 15 && qi > 0) { plog('«pista anterior» de Siri (salto estándar de 15 s) → episodio anterior'); prevEp(); return; }
     jump(-tiempo(d));
   });
@@ -1418,7 +1429,7 @@ function viewSettings() {
     <button class="btn danger wide" data-act="clear-dl" style="margin-top:8px">Borrar todas las descargas</button></section>
   ${ES_IOS
     ? `<section class="sect"><h2>AirPods y Siri</h2><p>AirPods: doble pulsación, +30 s; si repites en 5 segundos se van sumando hasta 1, 2 y 5 min en total; triple, lo mismo hacia atrás. Una pulsación, pausa o play.</p>
-    <p class="status">Siri: «adelanta 4 minutos», «retrocede 2 minutos», «pausa», «reanuda» y «siguiente pista» / «pista anterior» (con una lista sonando, cambian de episodio).</p></section>`
+    <p class="status">Siri: «adelanta 4 minutos», «retrocede 2 minutos», «pausa», «reanuda» «siguiente pista» / «pista anterior», y la forma más segura de cambiar de episodio: «adelanta una hora» / «retrocede una hora».</p></section>`
     : `<section class="sect"><h2>Botones de la pantalla de bloqueo y AirPods</h2><p>⏪ y ⏩: 30 segundos. ⏮ y ⏭ (y la doble y triple pulsación de los AirPods): saltos de tiempo de 30 s; si repites en 5 segundos se van sumando hasta 1, 2 y 5 min en total. Con el botón «⏮⏭» del reproductor puedes cambiarlos a episodio anterior y siguiente.</p></section>`}
   <section class="sect"><h2>Pantalla bloqueada</h2><p>Mantiene el audio activo entre episodios con un sonido inaudible, para que el móvil no suspenda la app al pasar de un episodio al siguiente con la pantalla bloqueada. Gasta algo más de batería.${ES_IOS ? '' : ' En Android no hace falta: el relevo entre episodios ya usa dos reproductores.'}</p>
     <label class="switch"><span>Mantener activa la reproducción</span><input type="checkbox" data-act="toggle-keepalive" ${cfg.keepAlive ? 'checked' : ''}></label></section>
