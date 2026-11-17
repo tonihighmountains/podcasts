@@ -3,9 +3,9 @@
 /* =====================================================================
    Utilidades
    ===================================================================== */
-const APP_VERSION = 'v28';
+const APP_VERSION = 'v29';
 const ES_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const DUAL = !ES_IOS;      // Android y demás: dos elementos de audio, el segundo prepara el siguiente episodio (relevo sin silencio)   // en iPhone mandan Siri y los AirPods; en Android, los botones de la pantalla de bloqueo
+const DUAL = !ES_IOS;      // Android y demás: dos elementos de audio, el segundo prepara el siguiente episodio (relevo sin silencio)
 const RAPIDO = !!window.__PC_RAPIDO;                 // solo para las pruebas automáticas: acorta las esperas
 const T_PRIMER_INTENTO = RAPIDO ? 600 : 12000;       // tras una interrupción, primer intento de reanudar
 const T_SONDEO = RAPIDO ? 900 : 8000;                // si en este tiempo vuelve a pausarse, la interrupción sigue
@@ -84,7 +84,7 @@ const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 let state = Object.assign({ shows: {}, playlists: {}, episodes: {}, pos: {} }, jget(LS.state, {}));
 // Configuración de este dispositivo
 let cfg = Object.assign({ worker: '', key: '', rate: 1, autoDelete: false, lastSync: 0, last: null, keepAlive: true, keepAliveUser: false, npMode: 'time' }, jget(LS.cfg, {}));
-if (!cfg.keepAliveUser) cfg.keepAlive = ES_IOS;      // en Android no aporta nada con el reproductor de dos elementos; en iPhone se mantiene      // salvo que el usuario la haya cambiado a mano, el audio entre episodios va activado
+if (!cfg.keepAliveUser) cfg.keepAlive = ES_IOS;      // salvo que el usuario la haya cambiado: activada en iPhone; en Android no aporta nada
 let feeds = {};                          // showId -> { at, episodes: [] } (se guarda en IndexedDB)
 let dlMeta = jget(LS.dl, {});            // epId -> { size, at }
 let downloaded = new Set();              // epId descargados en este dispositivo (IndexedDB)
@@ -1131,14 +1131,13 @@ function growJump(dir) {
   h('seekto', (d) => { if (d.seekTime != null) A.currentTime = d.seekTime; });
 })();
 
-/* Llamadas, Siri y otras interrupciones del audio (según lo observado en iPhone):
-   - Safari avisa («statechange» de audioSession) sin indicar el estado: un aviso justo antes de que el audio se pause
-     marca el comienzo de una interrupción; uno posterior, mientras esperamos, su final.
-   - Reanudar demasiado pronto hace sonar la canción durante la llamada. Se espera T_PRIMER_INTENTO y se hace UN intento:
-     si el sistema vuelve a pausar el audio enseguida, la interrupción sigue y no se insiste; se espera una señal de fin,
-     que WebKit reanude por su cuenta o que lo reanude el usuario.
-   - Una pausa SIN señal de interrupción (por ejemplo, quitarse un AirPod) no se reanuda sola, salvo si ocurre nada más
-     empezar un episodio (en Android, el sistema a veces lo pausa justo en el relevo). */
+/* Llamadas, Siri y otras interrupciones del audio:
+   - iPhone: play() funciona aunque haya una llamada en curso (la canción sonaría durante la llamada), así que la app nunca
+     reanuda por tiempo ni por los avisos sin estado de Safari, que llegan igual en una llamada que en una pausa normal.
+     Reanuda solo con un aviso explícito de fin (audioSession con estado) o con la orden de reanudar del sistema, Siri o
+     los AirPods. Mientras la app está congelada (llamada con el móvil bloqueado) no puede hacer nada.
+   - Android: si el sistema pausa el audio justo al empezar un episodio, se reintenta enseguida y hasta 6 veces.
+   - Una pausa sin señal de interrupción (por ejemplo, quitarse un auricular) no se reanuda sola. */
 let wasInterrupted = false;
 function noteInterruption(origen) { lastInterruptAt = now(); plog('señal de interrupción del audio (' + origen + ')'); }
 function interruptionEvidence() {
@@ -1429,7 +1428,7 @@ function viewSettings() {
     <button class="btn danger wide" data-act="clear-dl" style="margin-top:8px">Borrar todas las descargas</button></section>
   ${ES_IOS
     ? `<section class="sect"><h2>AirPods y Siri</h2><p>AirPods: doble pulsación, +30 s; si repites en 5 segundos se van sumando hasta 1, 2 y 5 min en total; triple, lo mismo hacia atrás. Una pulsación, pausa o play.</p>
-    <p class="status">Siri: «adelanta 4 minutos», «retrocede 2 minutos», «pausa», «reanuda» «siguiente pista» / «pista anterior», y la forma más segura de cambiar de episodio: «adelanta una hora» / «retrocede una hora».</p></section>`
+    <p class="status">Siri: «adelanta 4 minutos», «retrocede 2 minutos», «pausa», «reanuda», «siguiente pista» y «pista anterior». La forma más segura de cambiar de episodio: «adelanta una hora» y «retrocede una hora».</p></section>`
     : `<section class="sect"><h2>Botones de la pantalla de bloqueo y AirPods</h2><p>⏪ y ⏩: 30 segundos. ⏮ y ⏭ (y la doble y triple pulsación de los AirPods): saltos de tiempo de 30 s; si repites en 5 segundos se van sumando hasta 1, 2 y 5 min en total. Con el botón «⏮⏭» del reproductor puedes cambiarlos a episodio anterior y siguiente.</p></section>`}
   <section class="sect"><h2>Pantalla bloqueada</h2><p>Mantiene el audio activo entre episodios con un sonido inaudible, para que el móvil no suspenda la app al pasar de un episodio al siguiente con la pantalla bloqueada. Gasta algo más de batería.${ES_IOS ? '' : ' En Android no hace falta: el relevo entre episodios ya usa dos reproductores.'}</p>
     <label class="switch"><span>Mantener activa la reproducción</span><input type="checkbox" data-act="toggle-keepalive" ${cfg.keepAlive ? 'checked' : ''}></label></section>
