@@ -3,7 +3,7 @@
 /* =====================================================================
    Utilidades
    ===================================================================== */
-const APP_VERSION = 'v29';
+const APP_VERSION = 'v30';
 const ES_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const DUAL = !ES_IOS;      // Android y demás: dos elementos de audio, el segundo prepara el siguiente episodio (relevo sin silencio)
 const RAPIDO = !!window.__PC_RAPIDO;                 // solo para las pruebas automáticas: acorta las esperas
@@ -446,10 +446,18 @@ function addManyToList(listId, ids) {
   return { added, dup };
 }
 const normTxt = (t) => (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+// El buscador de un programa mira el título y la descripción. El texto ya preparado de cada episodio se guarda
+// en memoria para que buscar entre miles de episodios no se note
+const searchTxt = new WeakMap();
+function epSearchTxt(e) {
+  let t = searchTxt.get(e);
+  if (t === undefined) { t = normTxt(e.title + ' ' + (e.desc || '')); searchTxt.set(e, t); }
+  return t;
+}
 function filterEps(eps, q) {
   const words = normTxt(q).split(/\s+/).filter(Boolean);
   if (!words.length) return eps;
-  return eps.filter((e) => { const t = normTxt(e.title); return words.every((w) => t.includes(w)); });
+  return eps.filter((e) => { const t = epSearchTxt(e); return words.every((w) => t.includes(w)); });
 }
 function moveList(from, to) {
   const arr = visibleLists();
@@ -1291,8 +1299,9 @@ function epRow(ep, o = {}) {
   const lst = o.list ? ` data-list="${o.list}" data-i="${o.i}" data-lp="1"` : ' data-lp="1"';
   const swipe = o.list ? ` data-swipe="item" data-list="${o.list}"` : '';
   const under = o.list ? `<div class="swipe-under" aria-hidden="true">${icon('trash')}</div>` : '';
-  const inline = !o.list && !o.dl;      // en Programas, «Escuchado» / «Va por…» va junto a la fecha
-  const metaHtml = esc(meta) + (inline && stateTxt ? `${meta ? ' - ' : ''}<span class="ep-state-inline">${stateTxt}</span>` : '');
+  const inline = !o.list && !o.dl;      // en Programas, «En lista» y «Escuchado» / «Va por…» van junto a la fecha
+  const inlineTxt = inline ? [o.inList ? 'En lista' : '', stateTxt].filter(Boolean).join(' · ') : '';
+  const metaHtml = esc(meta) + (inlineTxt ? `${meta ? ' - ' : ''}<span class="ep-state-inline">${inlineTxt}</span>` : '');
   return `<li class="ep${o.list ? ' swipe' : ''}${on ? ' on' : ''}${isSel ? ' sel' : ''}" data-epid="${ep.id}"${swipe}>${under}<div class="row">${lead}<button class="ep-main" data-act="open-ep" data-id="${ep.id}"${lst}>${epCover(ep)}<span class="ep-text"><span class="ep-title">${esc(ep.title)}</span><span class="ep-meta">${metaHtml}</span>${stateTxt && !inline ? `<span class="ep-state">${stateTxt}</span>` : ''}${pct > 0 && !(p && p.done) ? `<span class="bar"><i style="width:${pct}%"></i></span>` : ''}</span></button>${side ? `<div class="ep-side">${side}</div>` : ''}</div></li>`;
 }
 
@@ -1343,7 +1352,8 @@ function showListHtml(s) {
   const more = matches.length > shown.length
     ? `<button class="btn wide" style="margin-top:12px" data-act="more-eps">Ver más episodios</button>` : '';
   const none = q && !matches.length ? '<p class="muted pad">Ningún episodio coincide. Prueba con menos palabras.</p>' : '';
-  return `${count}${none}<ul class="eps tight">${shown.map((e) => epRow(e, { sel: selecting })).join('')}</ul>${more}`;
+  const enListas = new Set(visibleLists().flatMap((l) => l.items));   // episodios que están en alguna lista
+  return `${count}${none}<ul class="eps tight">${shown.map((e) => epRow(e, { sel: selecting, inList: enListas.has(e.id) })).join('')}</ul>${more}`;
 }
 function viewShow() {
   const s = state.shows[route.show];
