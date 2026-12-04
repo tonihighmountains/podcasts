@@ -3,7 +3,7 @@
 /* =====================================================================
    Utilidades
    ===================================================================== */
-const APP_VERSION = 'v30';
+const APP_VERSION = 'v31';
 const ES_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const DUAL = !ES_IOS;      // Android y demás: dos elementos de audio, el segundo prepara el siguiente episodio (relevo sin silencio)
 const RAPIDO = !!window.__PC_RAPIDO;                 // solo para las pruebas automáticas: acorta las esperas
@@ -928,7 +928,9 @@ function checkHandoff(medir) {
 setInterval(() => {
   if (!cur || !ready || A.paused || handingOff) return;
   checkHandoff(false);
-  if (wantPlay && A.readyState >= 3 && stallKicks < 2 && now() - lastProgressAt > 6000) { stallKicks++; restartPlayback('vigilancia'); }
+  // Solo en iPhone: allí el audio puede figurar «sonando» sin oírse. En Android, tras reanudar, el sistema tarda a veces
+  // unos segundos en devolver el sonido y reiniciarlo entonces lo dejaba parado
+  if (ES_IOS && wantPlay && A.readyState >= 3 && stallKicks < 2 && now() - lastProgressAt > 6000) { stallKicks++; restartPlayback('vigilancia'); }
 }, 400);   // por si los avisos de progreso se espacian o se pierden
 // Al desbloquear el móvil: si el episodio terminó mientras estaba bloqueado y no se encadenó, se encadena ya
 function catchUpAfterHidden() {
