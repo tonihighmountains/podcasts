@@ -351,3 +351,9 @@ h1, h2, p { margin: 0; }
 .pill { min-height: 36px; padding: 0 14px; border-radius: 18px; background: var(--surface2); font-size: 13px; font-weight: 650; white-space: nowrap; }
 .pill:active { opacity: 0.8; }
 .transport2 { gap: 18px; flex-wrap: wrap; }
+
+/* MP3: número de pista en los álbumes */
+.songs .ep-main { gap: 10px; }
+.trk { flex: none; width: 26px; text-align: right; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.songs .ep.on .trk { color: var(--accent-text); font-weight: 700; }
+.songs .ep-main { min-height: 40px; }
