@@ -357,3 +357,13 @@ h1, h2, p { margin: 0; }
 .trk { flex: none; width: 26px; text-align: right; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .songs .ep.on .trk { color: var(--accent-text); font-weight: 700; }
 .songs .ep-main { min-height: 40px; }
+
+/* MP3 (v33): canciones del álbum más juntas y selector de canciones agrupado por álbum */
+.eps.songs .ep { padding: 2px 0; }
+.eps.songs .ep-main { min-height: 34px; }
+.eps.songs .grip { height: 34px; width: 30px; }
+.eps.songs .ep-title { font-size: 14px; -webkit-line-clamp: 1; }
+.eps.songs .ep-meta { font-size: 11px; }
+.pick-head { width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 12px 0 4px; font-weight: 700; color: var(--accent-text); font-size: 14px; }
+.pick-head span { font-weight: 600; font-size: 12.5px; color: var(--muted); }
+.sheet-list button:disabled { opacity: 0.45; }
